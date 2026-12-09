@@ -1,0 +1,43 @@
+# ===== Sensitive credentials =====
+*.dpapi
+.env
+.env.*
+!.env.example
+**/config.json
+**/credentials.json
+**/*secret*
+**/*password*
+
+# ===== Generated data and runtime storage =====
+/source-data/
+/restore-test/
+/restore-drill-output/
+/minio-data/
+/minio-build/
+/minio-source/
+/minio-client/
+/logs/
+/cache/
+
+# ===== Runtime and binary files =====
+*.log
+*.exe
+*.dll
+*.bin
+*.db
+*.zip
+*.tar
+*.gz
+
+# ===== Editor and OS files =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python generated files
+/__pycache__/
+*.py[cod]
+
+# Go build cache
+/go-build-cache/
