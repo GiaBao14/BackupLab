@@ -1,0 +1,132 @@
+---
+- name: Check available LVM space
+  ansible.builtin.command:
+    argv:
+      - vgs
+      - --noheadings
+      - --units
+      - g
+      - --nosuffix
+      - -o
+      - vg_free
+      - ubuntu-vg
+  register: storage_vg_free
+  changed_when: false
+
+- name: Check existing BackupLab logical volume
+  ansible.builtin.stat:
+    path: /dev/ubuntu-vg/backuplab-data
+  register: storage_lv
+
+- name: Ensure sufficient free space for new logical volume
+  ansible.builtin.assert:
+    that:
+      - storage_vg_free.stdout | trim | float >= 15.5
+    fail_msg: "Insufficient free space in ubuntu-vg. At least 15.5 GiB is required."
+    success_msg: "Sufficient LVM space is available."
+  when: not storage_lv.stat.exists
+
+- name: Create dedicated BackupLab logical volume
+  ansible.builtin.command:
+    argv:
+      - lvcreate
+      - --size
+      - 15G
+      - --name
+      - backuplab-data
+      - ubuntu-vg
+    creates: /dev/ubuntu-vg/backuplab-data
+
+- name: Inspect existing filesystem
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - -s
+      - TYPE
+      - -o
+      - value
+      - /dev/ubuntu-vg/backuplab-data
+  register: storage_fs
+  changed_when: false
+  failed_when: false
+
+- name: Refuse to overwrite an unexpected filesystem
+  ansible.builtin.assert:
+    that:
+      - storage_fs.rc != 0 or storage_fs.stdout | trim == "ext4"
+    fail_msg: "The BackupLab volume has a non-ext4 filesystem. Refusing to format it."
+
+- name: Create ext4 filesystem on new BackupLab volume
+  ansible.builtin.command:
+    argv:
+      - mkfs.ext4
+      - -F
+      - /dev/ubuntu-vg/backuplab-data
+  when: storage_fs.rc != 0
+
+- name: Retrieve BackupLab volume UUID
+  ansible.builtin.command:
+    argv:
+      - blkid
+      - -s
+      - UUID
+      - -o
+      - value
+      - /dev/ubuntu-vg/backuplab-data
+  register: storage_uuid
+  changed_when: false
+
+- name: Create BackupLab mount directory
+  ansible.builtin.file:
+    path: /srv/backuplab-data
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Configure persistent BackupLab mount
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^UUID=\S+\s+/srv/backuplab-data\s+'
+    line: "UUID={{ storage_uuid.stdout | trim }} /srv/backuplab-data ext4 defaults,nofail 0 2"
+    state: present
+    backup: true
+  notify: Reload systemd manager configuration
+
+- name: Check whether BackupLab volume is mounted
+  ansible.builtin.command:
+    argv:
+      - mountpoint
+      - -q
+      - /srv/backuplab-data
+  register: storage_mount_check
+  changed_when: false
+  failed_when: false
+
+- name: Mount BackupLab data volume
+  ansible.builtin.command:
+    argv:
+      - mount
+      - /srv/backuplab-data
+  when: storage_mount_check.rc != 0
+
+- name: Set BackupLab data directory permissions
+  ansible.builtin.file:
+    path: /srv/backuplab-data
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Verify BackupLab data volume
+  ansible.builtin.command:
+    argv:
+      - df
+      - -h
+      - /srv/backuplab-data
+  register: storage_df
+  changed_when: false
+
+- name: Display storage configuration
+  ansible.builtin.debug:
+    var: storage_df.stdout_lines

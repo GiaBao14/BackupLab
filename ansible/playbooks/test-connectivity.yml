@@ -1,0 +1,14 @@
+---
+- name: Verify BackupLab managed server
+  hosts: backup_servers
+  gather_facts: true
+
+  tasks:
+    - name: Display server environment information
+      ansible.builtin.debug:
+        msg:
+          - "Hostname: {{ ansible_facts['hostname'] }}"
+          - "Operating system: {{ ansible_facts['distribution'] }}"
+          - "OS version: {{ ansible_facts['distribution_version'] }}"
+          - "Architecture: {{ ansible_facts['architecture'] }}"
+          - "Python executable: {{ ansible_facts['python']['executable'] }}"

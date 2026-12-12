@@ -1,0 +1,18 @@
+---
+- name: Install Docker on BackupLab servers
+  hosts: backup_servers
+  become: true
+  gather_facts: true
+
+  pre_tasks:
+    - name: Verify supported operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == "Ubuntu"
+          - ansible_facts['distribution_release'] in ["resolute", "noble", "jammy"]
+          - ansible_facts['architecture'] == "x86_64"
+        fail_msg: "This playbook currently supports Ubuntu amd64 only."
+        success_msg: "Operating system and architecture are supported."
+
+  roles:
+    - docker

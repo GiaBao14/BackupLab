@@ -41,3 +41,5 @@ Thumbs.db
 
 # Go build cache
 /go-build-cache/
+
+**/vault.yml
